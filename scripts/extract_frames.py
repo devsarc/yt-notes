@@ -29,7 +29,7 @@ def build_ffmpeg_cmd(video_path: Path, timestamp_ms: int, output_path: Path) -> 
 def build_frame_record(index: int, path: Path, timestamp_ms: int) -> dict:
     return {
         "index": index,
-        "path": str(path),
+        "path": path.as_posix(),
         "timestamp_ms": timestamp_ms,
         "timestamp_ts": ms_to_timestamp(timestamp_ms),
     }

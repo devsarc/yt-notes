@@ -34,7 +34,7 @@ On `/yt-notes` slash command: skip confirmation, start immediately.
 If the input URL is a playlist (contains `list=` without `v=`, or path starts with `/playlist`):
 
 ```bash
-python "$CLAUDE_PLUGIN_ROOT/scripts/download.py" "<url>" --cache-video
+$PYTHON "$CLAUDE_PLUGIN_ROOT/scripts/download.py" "<url>" --cache-video
 ```
 
 Read `entries` from the output. Inform user:
@@ -48,9 +48,16 @@ For each video, repeat Steps 3–7, prefixing all status messages with `Video <M
 
 ## Step 1: Health Check
 
+First, determine the Python executable to use for all subsequent script invocations:
+
+- **Windows**: check if `$CLAUDE_PLUGIN_ROOT/.venv/Scripts/python.exe` exists → use it; otherwise fall back to `python`
+- **macOS / Linux**: check if `$CLAUDE_PLUGIN_ROOT/.venv/bin/python` exists → use it; otherwise fall back to `python`
+
+Store this as `PYTHON` and use it for every `python` call below.
+
 Run:
 ```bash
-python "$CLAUDE_PLUGIN_ROOT/scripts/health_check.py"
+$PYTHON "$CLAUDE_PLUGIN_ROOT/scripts/health_check.py"
 ```
 
 Read JSON output.
@@ -58,11 +65,12 @@ Read JSON output.
 If `ok: false`:
 - Show user exactly what is missing
 - Ask: "I need to install the following before proceeding: [list]. OK to install?"
-- On approval, run:
+- On approval, run (always with system `python` so the venv can be created from scratch):
   ```bash
   python "$CLAUDE_PLUGIN_ROOT/scripts/setup.py" --missing '<missing-json>'
   ```
-- Re-run health_check.py — proceed only on `ok: true`
+- Re-detect `PYTHON` (the venv now exists after setup installs python deps)
+- Re-run health_check.py with the updated `$PYTHON` — proceed only on `ok: true`
 
 ---
 
@@ -92,9 +100,9 @@ Running: <mode> | frames <✓/✗> | gifs <✓/✗> | vision <✓/✗> | tone: <
 
 Determine if input is a YouTube URL or local file.
 
-For YouTube URL, extract video ID. Run:
+**For YouTube URL**, extract video ID. First attempt to get YouTube captions (fast, no download needed):
 ```bash
-python "$CLAUDE_PLUGIN_ROOT/scripts/transcribe.py" \
+$PYTHON "$CLAUDE_PLUGIN_ROOT/scripts/transcribe.py" \
   --video-id "<video_id>" \
   --language "<config.notes.language>" \
   --whisper-model "<config.models.whisper_model>" \
@@ -103,9 +111,22 @@ python "$CLAUDE_PLUGIN_ROOT/scripts/transcribe.py" \
   [--cache-transcript if config.cache.transcript is true]
 ```
 
-For local file, run with `--video-id` set to filename stem and `--video-path` set to the file:
+If this succeeds (`ok: true`), store the result and continue to Step 4.
+
+If it fails with "No YouTube captions and no video path provided" → captions are unavailable. **Do NOT re-attempt yet.** Proceed to Step 4a to download the video first, then re-run transcription with `--video-path` pointing to the downloaded video file:
 ```bash
-python "$CLAUDE_PLUGIN_ROOT/scripts/transcribe.py" \
+$PYTHON "$CLAUDE_PLUGIN_ROOT/scripts/transcribe.py" \
+  --video-id "<video_id>" \
+  --video-path "<video_path>" \
+  --language "<config.notes.language>" \
+  --whisper-model "<config.models.whisper_model>" \
+  --device "<resolved_device>" \
+  --note-dir "<note_folder>"
+```
+
+**For local file**, run with `--video-id` set to filename stem and `--video-path` set to the file:
+```bash
+$PYTHON "$CLAUDE_PLUGIN_ROOT/scripts/transcribe.py" \
   --video-id "<filename_stem>" \
   --video-path "<local_file_path>" \
   --language "<config.notes.language>" \
@@ -116,7 +137,7 @@ python "$CLAUDE_PLUGIN_ROOT/scripts/transcribe.py" \
 
 Read JSON output. If `fallback_used: true`, inform user: "No YouTube captions found — transcribed via Whisper."
 
-If error, surface it and suggest checking if video is private, geo-blocked, or age-restricted.
+If error (not the "no video path" case), surface it and suggest checking if video is private, geo-blocked, or age-restricted.
 
 Store: `transcript_path`, `segments_path`, `segment_count`, `duration_seconds`, `video_id`.
 
@@ -126,8 +147,10 @@ Store: `transcript_path`, `segments_path`, `segment_count`, `duration_seconds`, 
 
 ### 4a: Download (YouTube URL only — skip for local files)
 
+**Note:** If Step 3 already ran download to resolve a Whisper fallback, skip this step (video is already downloaded — use the stored `video_path`).
+
 ```bash
-python "$CLAUDE_PLUGIN_ROOT/scripts/download.py" \
+$PYTHON "$CLAUDE_PLUGIN_ROOT/scripts/download.py" \
   "<url>" \
   --note-dir "<note_folder>" \
   [--cache-video if config.cache.video is true]
@@ -140,7 +163,7 @@ Inform user: `[N/TOTAL] Video downloaded — <quality>, <size>`
 ### 4b: Detect Scenes
 
 ```bash
-python "$CLAUDE_PLUGIN_ROOT/scripts/detect_scenes.py" \
+$PYTHON "$CLAUDE_PLUGIN_ROOT/scripts/detect_scenes.py" \
   --video-path "<video_path>"
 ```
 
@@ -149,7 +172,7 @@ Store: `scenes` list. Inform user: `[N/TOTAL] Scene detection — <count> scenes
 ### 4c: Extract Frames
 
 ```bash
-python "$CLAUDE_PLUGIN_ROOT/scripts/extract_frames.py" \
+$PYTHON "$CLAUDE_PLUGIN_ROOT/scripts/extract_frames.py" \
   --video-path "<video_path>" \
   --scenes '<scenes_json>' \
   --assets-dir "<note_folder>/assets"
@@ -162,7 +185,7 @@ Store: `frames` list.
 Load `segments` from `segments_path`. Run:
 
 ```bash
-python "$CLAUDE_PLUGIN_ROOT/scripts/clip_score.py" \
+$PYTHON "$CLAUDE_PLUGIN_ROOT/scripts/clip_score.py" \
   --frames '<frames_json>' \
   --segments '<segments_json>' \
   --clip-model "<config.models.clip_model>" \
@@ -182,14 +205,14 @@ Store: scored `frames` list (only `keep: true` entries sent to Claude vision).
 ### 4e: Motion Detection & GIF Creation (skip if pipeline.gifs is false)
 
 ```bash
-python "$CLAUDE_PLUGIN_ROOT/scripts/detect_motion.py" \
+$PYTHON "$CLAUDE_PLUGIN_ROOT/scripts/detect_motion.py" \
   --video-path "<video_path>" \
   --scenes '<scenes_json>'
 ```
 
 If candidates found:
 ```bash
-python "$CLAUDE_PLUGIN_ROOT/scripts/make_gif.py" \
+$PYTHON "$CLAUDE_PLUGIN_ROOT/scripts/make_gif.py" \
   --video-path "<video_path>" \
   --candidates '<candidates_json>' \
   --frames '<frames_json>' \
@@ -230,7 +253,7 @@ The note folder contains everything for this video:
     frames_metadata.json ← written by clip_score.py
 ```
 
-Create the note folder and assets subfolder. Write YAML frontmatter + placeholder section headers immediately so user can open the file:
+Create the note folder and assets subfolder (use `mkdir -p`, not PowerShell cmdlets — Claude Code runs bash). Write YAML frontmatter + placeholder section headers immediately so user can open the file:
 
 ```markdown
 ---
@@ -348,5 +371,6 @@ When `/yt-notes --config reset`:
 - Confirm: "Config reset to factory defaults."
 
 When `/yt-notes --setup`:
-- Run health_check.py
-- Run `setup.py --full` to install or repair all components
+- Run `python "$CLAUDE_PLUGIN_ROOT/scripts/setup.py" --full` (always use system `python` so the venv can be created from scratch)
+- Re-detect `$PYTHON` (venv now exists)
+- Run health_check.py with `$PYTHON` to confirm everything is installed

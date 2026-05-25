@@ -69,7 +69,7 @@ def emit_result(video_id: str, video_path: Path, info: dict, cached: bool,
     result = {
         "ok": True,
         "video_id": video_id,
-        "video_path": str(video_path),
+        "video_path": video_path.as_posix(),
         "title": info.get("title", ""),
         "channel": info.get("uploader", ""),
         "duration_seconds": info.get("duration", 0),
@@ -78,8 +78,8 @@ def emit_result(video_id: str, video_path: Path, info: dict, cached: bool,
     }
     if note_dir:
         video_dest, audio_dest = copy_to_note_dir(video_path, note_dir)
-        result["note_video_path"] = str(video_dest)
-        result["note_audio_path"] = str(audio_dest)
+        result["note_video_path"] = video_dest.as_posix()
+        result["note_audio_path"] = audio_dest.as_posix()
     out(result)
 
 

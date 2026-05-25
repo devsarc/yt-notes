@@ -22,7 +22,7 @@ def test_frame_record_schema(tmp_path):
     path = tmp_path / "frame_001.jpg"
     record = extract_frames.build_frame_record(index=1, path=path, timestamp_ms=7100)
     assert record["index"] == 1
-    assert record["path"] == str(path)
+    assert record["path"] == path.as_posix()
     assert record["timestamp_ms"] == 7100
     assert record["timestamp_ts"] == "00:00:07"
 

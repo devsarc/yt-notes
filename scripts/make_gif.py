@@ -90,7 +90,7 @@ def main() -> None:
                                 output, args.fps, args.width, args.quality)
             result = subprocess.run(cmd, capture_output=True, timeout=120)
             if result.returncode == 0:
-                gifs.append({"path": str(output), "start_ms": candidate["start_ms"],
+                gifs.append({"path": output.as_posix(), "start_ms": candidate["start_ms"],
                              "end_ms": candidate["end_ms"]})
             else:
                 print(f"GIF creation failed for candidate {i}: "

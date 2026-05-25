@@ -56,8 +56,8 @@ def emit_result(srt_path: Path, json_path: Path, segments: list[dict],
     json_path.write_text(json.dumps(segments), encoding="utf-8")
     result = {
         "ok": True,
-        "transcript_path": str(srt_path),
-        "segments_path": str(json_path),
+        "transcript_path": srt_path.as_posix(),
+        "segments_path": json_path.as_posix(),
         "segment_count": len(segments),
         "duration_seconds": duration_seconds,
         "method": method,
@@ -69,7 +69,7 @@ def emit_result(srt_path: Path, json_path: Path, segments: list[dict],
         note_dir.mkdir(parents=True, exist_ok=True)
         note_srt = note_dir / "transcript.srt"
         shutil.copy2(srt_path, note_srt)
-        result["note_transcript_path"] = str(note_srt)
+        result["note_transcript_path"] = note_srt.as_posix()
     out(result)
 
 

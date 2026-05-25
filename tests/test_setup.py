@@ -78,3 +78,51 @@ def test_install_clip_model_downloads_when_missing(tmp_path):
         mock_load.return_value = (MagicMock(), MagicMock())
         setup_mod.install_clip_model(models_dir=models_dir)
         mock_load.assert_called_once_with("ViT-B/32", download_root=str(models_dir))
+
+
+def test_venv_python_windows(monkeypatch):
+    monkeypatch.setattr("platform.system", lambda: "Windows")
+    result = setup_mod.venv_python()
+    assert result == str(setup_mod.VENV_DIR / "Scripts" / "python.exe")
+
+
+def test_venv_python_unix(monkeypatch):
+    monkeypatch.setattr("platform.system", lambda: "Linux")
+    result = setup_mod.venv_python()
+    assert result == str(setup_mod.VENV_DIR / "bin" / "python")
+
+
+def test_ensure_venv_creates_when_missing(tmp_path, monkeypatch):
+    venv_dir = tmp_path / ".venv"
+    monkeypatch.setattr(setup_mod, "VENV_DIR", venv_dir)
+
+    with patch("subprocess.run") as mock_run:
+        setup_mod.ensure_venv()
+        mock_run.assert_called_once_with(
+            [sys.executable, "-m", "venv", str(venv_dir)], check=True
+        )
+
+
+def test_ensure_venv_skips_when_exists(tmp_path, monkeypatch):
+    venv_dir = tmp_path / ".venv"
+    venv_dir.mkdir()
+    monkeypatch.setattr(setup_mod, "VENV_DIR", venv_dir)
+
+    with patch("subprocess.run") as mock_run:
+        setup_mod.ensure_venv()
+        mock_run.assert_not_called()
+
+
+def test_install_python_deps_uses_venv(tmp_path, monkeypatch):
+    venv_dir = tmp_path / ".venv"
+    venv_dir.mkdir()
+    monkeypatch.setattr(setup_mod, "VENV_DIR", venv_dir)
+    monkeypatch.setattr("platform.system", lambda: "Linux")
+    expected_python = str(venv_dir / "bin" / "python")
+
+    with patch("subprocess.run") as mock_run:
+        setup_mod.install_python_deps()
+        mock_run.assert_called_once_with(
+            [expected_python, "-m", "pip", "install", "-r", str(setup_mod.REQUIREMENTS)],
+            check=True,
+        )

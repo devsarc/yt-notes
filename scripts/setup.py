@@ -17,6 +17,23 @@ FACTORY_CONFIG = PLUGIN_DIR / "config" / "yt-notes.config.yaml"
 USER_CONFIG = YT_NOTES_DIR / "config.yaml"
 REQUIREMENTS = PLUGIN_DIR / "requirements.txt"
 CLIP_MODEL_ID = "ViT-B/32"
+VENV_DIR = PLUGIN_DIR / ".venv"
+
+
+def venv_python() -> str:
+    """Return the path to the venv Python binary (platform-aware)."""
+    if platform.system() == "Windows":
+        return str(VENV_DIR / "Scripts" / "python.exe")
+    return str(VENV_DIR / "bin" / "python")
+
+
+def ensure_venv() -> None:
+    """Create .venv at plugin root using the current interpreter, if absent."""
+    if VENV_DIR.exists():
+        return
+    print("Creating virtual environment...")
+    subprocess.run([sys.executable, "-m", "venv", str(VENV_DIR)], check=True)
+    print(f"Virtual environment created at {VENV_DIR}")
 
 
 def detect_device() -> str:
@@ -57,9 +74,9 @@ def install_system_dep(name: str) -> None:
             "Windows": ["winget", "install", "ffmpeg"],
         },
         "yt-dlp": {
-            "Darwin": [sys.executable, "-m", "pip", "install", "yt-dlp"],
-            "Linux": [sys.executable, "-m", "pip", "install", "yt-dlp"],
-            "Windows": [sys.executable, "-m", "pip", "install", "yt-dlp"],
+            "Darwin": [venv_python(), "-m", "pip", "install", "yt-dlp"],
+            "Linux": [venv_python(), "-m", "pip", "install", "yt-dlp"],
+            "Windows": [venv_python(), "-m", "pip", "install", "yt-dlp"],
         },
     }
     cmd = commands.get(name, {}).get(system)
@@ -71,9 +88,10 @@ def install_system_dep(name: str) -> None:
 
 
 def install_python_deps() -> None:
-    print("Installing Python dependencies...")
+    ensure_venv()
+    print("Installing Python dependencies into .venv...")
     subprocess.run(
-        [sys.executable, "-m", "pip", "install", "-r", str(REQUIREMENTS)],
+        [venv_python(), "-m", "pip", "install", "-r", str(REQUIREMENTS)],
         check=True
     )
 
