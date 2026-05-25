@@ -1,0 +1,17 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "yt-notes",
+  "description": "Turn YouTube videos and local video files into structured Markdown study notes with embedded images, GIFs, and timestamps",
+  "owner": {
+    "name": "devsarc"
+  },
+  "plugins": [
+    {
+      "name": "yt-notes",
+      "description": "Turn YouTube videos and local video files into structured Markdown study notes with embedded images, GIFs, and timestamps",
+      "category": "productivity",
+      "source": "./",
+      "homepage": "https://github.com/devsarc/yt-notes"
+    }
+  ]
+}
